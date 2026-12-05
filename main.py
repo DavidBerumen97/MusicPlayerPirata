@@ -1,12 +1,38 @@
 from PySide6.QtWidgets import QMainWindow, QFileDialog
-from PySide6.QtGui import QPixmap, QImage
+from PySide6.QtCore import QThread, Signal
 from PySide6 import QtWidgets
 from ventana import Ui_MainWindow
 import sys
+import os
+import tempfile
 
 from pydub import AudioSegment
 from pydub.playback import play
 from pygame import mixer
+
+
+class ConvertirFormatoThread(QThread):
+    listo = Signal(str, str)
+    error = Signal(str)
+    
+    
+    def __init__(self, file, parent = ...):
+        super().__init__(parent)
+        self.file = file
+
+    
+    def run(self):
+        nombre = os.path.basename(self.file)
+        ruta = os.path.splitext(self.file)[0] +".mp3"
+        try:
+            AudioSegment.from_file(self.file).export(ruta,format="mp3").close()
+            self.listo.emit(nombre,ruta)
+        except:
+            self.error.emit("No se pudo convertir")
+            
+    def stop(self):
+        self.hilo_corriendo = False
+        self.wait()
 
 
 class MainWindow(QMainWindow, Ui_MainWindow):
@@ -16,13 +42,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.pausado = True
         self.play_list = []
         self.actual = -1
+        self.hilo = None
         mixer.init()
         self.subir_volumen()
         self.horizontalSlider.valueChanged.connect(self.subir_volumen)
         self.play_stop.clicked.connect(self.estado)
         self.actionAgregar.triggered.connect(self.agregar)
         self.next.clicked.connect(self.siguiente)
-        
+        self.pushButton.clicked.connect(self.anterior)
         
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
@@ -59,19 +86,35 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         if self.play_list:
             self.reproducir((self.actual +1)%len(self.play_list))
     
+    def anterior(self):
+        if self.play_list and self.actual:
+            self.reproducir(self.actual -1)
+        elif self.actual == 0:
+            self.reproducir(self.actual)
+        else:
+            return
+    
+    def agregar_a_lista(self,nombre,ruta):
+        self.listWidget.addItem(nombre)
+        self.play_list.append(ruta)
+    
     def agregar(self):
+        if self.hilo and self.hilo.isRunning():
+            print("Espera, aún se está convirtiendo la anterior")
+            return
+
+        
         archivo = QFileDialog(self)
         
-        file, _ = archivo.getOpenFileName(self, "Selecciona una cacnion", "", ".m4a")
-        audio = AudioSegment.from_file(file, format="m4a")
-        audio.export(".mp3", format="mp3")
-        if file:
-            nombre = file.split("/")[-1]
-            audio = AudioSegment.from_file(file)
-            cancion = audio.export(nombre+".mp3", format="mp3")
-            self.listWidget.addItem(nombre)
-            self.play_list.append(cancion)
+        file, _ = archivo.getOpenFileName(self, "Selecciona una cancion", "","Audio (*.mp3 *.wav *.ogg *.m4a *.flac *.aac)")
+        if not file:
+            return
         
+        self.hilo = ConvertirFormatoThread(file,self)
+        self.hilo.listo.connect(self.agregar_a_lista)
+        self.hilo.error.connect(print)
+        self.hilo.start()
+
     
     
 if __name__ == "__main__":
