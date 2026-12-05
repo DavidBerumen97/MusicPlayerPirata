@@ -14,19 +14,6 @@
    <string>MainWindow</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <widget class="QLabel" name="nombreCancion">
-    <property name="geometry">
-     <rect>
-      <x>170</x>
-      <y>300</y>
-      <width>441</width>
-      <height>18</height>
-     </rect>
-    </property>
-    <property name="text">
-     <string>TextLabel</string>
-    </property>
-   </widget>
    <widget class="QPushButton" name="play_stop">
     <property name="geometry">
      <rect>
@@ -98,11 +85,24 @@
    <widget class="QListWidget" name="listWidget">
     <property name="geometry">
      <rect>
-      <x>280</x>
+      <x>105</x>
       <y>50</y>
-      <width>256</width>
+      <width>581</width>
       <height>192</height>
      </rect>
+    </property>
+   </widget>
+   <widget class="QSlider" name="tiempo_cancion">
+    <property name="geometry">
+     <rect>
+      <x>179</x>
+      <y>300</y>
+      <width>411</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="orientation">
+     <enum>Qt::Orientation::Horizontal</enum>
     </property>
    </widget>
   </widget>

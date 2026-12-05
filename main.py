@@ -1,17 +1,18 @@
 from PySide6.QtWidgets import QMainWindow, QFileDialog
 from PySide6.QtCore import QThread, Signal
 from PySide6 import QtWidgets
-from ventana import Ui_MainWindow
-import sys
-import os
-import tempfile
-
+from ventana_ui import Ui_MainWindow
 from pydub import AudioSegment
 from pydub.playback import play
 from pygame import mixer
+import sys,os
+
+
 
 
 class ConvertirFormatoThread(QThread):
+    """Utilizo un hilo para la conversion de los audios, ya que si lo dejamos en el hilo principal
+    bloquea la aplicacion hasta que lo convierte"""
     listo = Signal(str, str)
     error = Signal(str)
     
@@ -50,7 +51,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionAgregar.triggered.connect(self.agregar)
         self.next.clicked.connect(self.siguiente)
         self.pushButton.clicked.connect(self.anterior)
-        
+    
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
         mixer.music.set_volume(vol)
@@ -87,13 +88,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.reproducir((self.actual +1)%len(self.play_list))
     
     def anterior(self):
-        if self.play_list and self.actual:
-            self.reproducir(self.actual -1)
-        elif self.actual == 0:
-            self.reproducir(self.actual)
-        else:
+        if not self.play_list:
             return
-    
+        if self.actual>0:
+            self.reproducir(self.actual -1)
+        else:
+            self.reproducir(0)
+        
     def agregar_a_lista(self,nombre,ruta):
         self.listWidget.addItem(nombre)
         self.play_list.append(ruta)
@@ -109,11 +110,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         file, _ = archivo.getOpenFileName(self, "Selecciona una cancion", "","Audio (*.mp3 *.wav *.ogg *.m4a *.flac *.aac)")
         if not file:
             return
-        
-        self.hilo = ConvertirFormatoThread(file,self)
-        self.hilo.listo.connect(self.agregar_a_lista)
-        self.hilo.error.connect(print)
-        self.hilo.start()
+        if file.endswith(".mp3"):
+            self.agregar_a_lista(os.path.basename(file),file)
+        else:
+            self.hilo = ConvertirFormatoThread(file,self)
+            self.hilo.listo.connect(self.agregar_a_lista)
+            self.hilo.error.connect(print)
+            self.hilo.start()
 
     
     
