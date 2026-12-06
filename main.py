@@ -8,8 +8,6 @@ from pygame import mixer
 import sys,os
 
 
-
-
 class ConvertirFormatoThread(QThread):
     """Utilizo un hilo para la conversion de los audios, ya que si lo dejamos en el hilo principal
     bloquea la aplicacion hasta que lo convierte"""
