@@ -85,8 +85,8 @@
    <widget class="QListWidget" name="listWidget">
     <property name="geometry">
      <rect>
-      <x>105</x>
-      <y>50</y>
+      <x>50</x>
+      <y>40</y>
       <width>581</width>
       <height>192</height>
      </rect>
@@ -141,7 +141,7 @@
      </rect>
     </property>
     <property name="text">
-     <string>Segundo Actual:</string>
+     <string>Tiempo Actual:</string>
     </property>
    </widget>
    <widget class="QLabel" name="label_3">
@@ -154,7 +154,46 @@
      </rect>
     </property>
     <property name="text">
-     <string>Segundos Restantes:</string>
+     <string>Timepo Restante:</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="subir">
+    <property name="geometry">
+     <rect>
+      <x>670</x>
+      <y>90</y>
+      <width>88</width>
+      <height>34</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Subir</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="bajar">
+    <property name="geometry">
+     <rect>
+      <x>670</x>
+      <y>140</y>
+      <width>88</width>
+      <height>34</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Bajar</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="eliminar">
+    <property name="geometry">
+     <rect>
+      <x>670</x>
+      <y>190</y>
+      <width>88</width>
+      <height>34</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Eliminar</string>
     </property>
    </widget>
   </widget>
@@ -173,6 +212,7 @@
     </property>
     <addaction name="separator"/>
     <addaction name="actionAgregar"/>
+    <addaction name="actionCrear_Playlist"/>
    </widget>
    <addaction name="menuArchivo"/>
   </widget>
@@ -180,6 +220,11 @@
   <action name="actionAgregar">
    <property name="text">
     <string>Agregar</string>
+   </property>
+  </action>
+  <action name="actionCrear_Playlist">
+   <property name="text">
+    <string>Crear Playlist</string>
    </property>
   </action>
  </widget>

@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QMainWindow, QFileDialog
+from PySide6.QtWidgets import QMainWindow, QFileDialog, QListWidgetItem
 from PySide6.QtCore import QThread, Signal, QTimer
 from PySide6 import QtWidgets
 from ventana_ui import Ui_MainWindow
@@ -44,7 +44,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.timer.timeout.connect(self.actualizar_slider)
         self.timer.start()
         self.pausado = True
-        self.play_list = []
+        self.biblioteca = []
         self.actual = -1
         self.hilo = None
         mixer.init()
@@ -55,6 +55,9 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.next.clicked.connect(self.siguiente)
         self.pushButton.clicked.connect(self.anterior)
         self.tiempo_cancion.sliderReleased.connect(self.seleccionar_minuto)
+        self.subir.clicked.connect(self.subir_en_lista)
+        self.bajar.clicked.connect(self.bajar_en_lista)
+        self.eliminar.clicked.connect(self.eliminar_cancion)
     
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
@@ -62,13 +65,13 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     
     def reproducir(self, idx: int):
         try:
-            mixer.music.load(self.play_list[idx])
+            mixer.music.load(self.biblioteca[idx])
             mixer.music.play()
         except:
             print(f"Error al cargar")
             return
         
-        duracion = len(AudioSegment.from_file(self.play_list[idx])) //1000 
+        duracion = len(AudioSegment.from_file(self.biblioteca[idx])) //1000 
         self.tiempo_cancion.setRange(0,duracion)
         self.tiempo_cancion.setValue(0)
         self.offset = 0
@@ -77,7 +80,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.listWidget.setCurrentRow(idx)
         
     def estado(self):
-        if not self.play_list:
+        if not self.biblioteca:
             return
         
         if self.actual == -1:
@@ -91,12 +94,67 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         else:
             self.reproducir(self.actual)
     
+    def subir_en_lista(self):
+        fila = self.listWidget.currentRow()
+        """Checamos que no sea la primera"""
+        if fila <= 0:
+            return
+        
+        if self.actual == fila:
+            self.actual = fila - 1
+        elif self.actual == fila - 1:
+            self.actual = fila
+        
+        item = self.listWidget.takeItem(fila)
+        self.listWidget.insertItem(fila - 1, item)
+        self.listWidget.setCurrentRow(fila - 1)
+    
+    def bajar_en_lista(self):
+        fila = self.listWidget.currentRow()
+        """Contamos que no se la ultima, porqeu si es la ultima, ya no puede bajar mas"""
+        if fila == -1 or fila >= len(self.biblioteca) - 1:
+            return
+        
+        self.biblioteca[fila], self.biblioteca[fila + 1] = self.biblioteca[fila + 1], self.biblioteca[fila]
+        
+        """Bajamos en la lista"""
+        if self.actual == fila:
+            self.actual = fila + 1
+        elif self.actual == fila + 1:
+            self.actual = fila
+    
+        item = self.listWidget.takeItem(fila)
+        self.listWidget.insertItem(fila + 1, item)
+        self.listWidget.setCurrentRow(fila + 1)
+    
+    def eliminar_cancion(self):
+        fila = fila = self.listWidget.currentRow()
+        if fila == -1:
+            return
+        
+        self.biblioteca.pop(fila)
+        self.listWidget.takeItem(fila)
+        
+        if fila < self.actual:
+            self.actual-=1
+        elif fila == self.item_actual:
+            mixer.music.stop()
+            self.pausado = True
+            self.tiempo_cancion.setValue(0)
+            self.minuto_actual.setText("00:00")
+            self.minutos_restantes.setText("00:00")
+            if self.biblioteca:
+                self.reproducir(min(fila, len(self.biblioteca)) - 1)
+            else:
+                self.actual = -1   
+                
     def siguiente(self):
-        if self.play_list:
-            self.reproducir((self.actual +1)%len(self.play_list))
+        if self.biblioteca:
+            self.reproducir((self.actual +1)%len(self.biblioteca))
+            
     
     def anterior(self):
-        if not self.play_list:
+        if not self.biblioteca:
             return
         if self.actual>0:
             self.reproducir(self.actual -1)
@@ -105,7 +163,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         
     def agregar_a_lista(self,nombre,ruta):
         self.listWidget.addItem(nombre)
-        self.play_list.append(ruta)
+        self.biblioteca.append(ruta)
     
     
     def seleccionar_minuto(self):
@@ -128,9 +186,17 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.siguiente()
             return
         
-        self.minuto_actual.setNum(self.offset + pos //1000)
-        self.minutos_restantes.setNum(self.tiempo_cancion.maximum()-self.offset + pos //1000)
-        self.tiempo_cancion.setValue(self.offset + pos //1000)
+        tiempo_actual = self.offset + pos //1000
+        tiempo_restante = max(0,self.tiempo_cancion.maximum() - tiempo_actual) 
+        minuto = tiempo_actual//60
+        segundo = tiempo_actual%60
+        minuto_restante = tiempo_restante//60
+        segundo_restante = tiempo_restante%60
+        valor_actual = f"{minuto:02d}:{segundo:02d}"
+        valor_restante = f"{minuto_restante:02d}:{segundo_restante:02d}"
+        self.minuto_actual.setText(valor_actual)
+        self.minutos_restantes.setText(valor_restante)
+        self.tiempo_cancion.setValue(tiempo_actual)
     
     def agregar(self):
         if self.hilo and self.hilo.isRunning():
