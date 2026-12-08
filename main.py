@@ -6,8 +6,10 @@ from pydub import AudioSegment
 from pydub.playback import play
 from pygame import mixer
 import sys,os
+#Biblioteca del lado derecho y del lado izquierdo playlist
 
 
+EXTENSIONES_AUDIO = (".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac")
 class ConvertirFormatoThread(QThread):
     """Utilizo un hilo para la conversion de los audios, ya que si lo dejamos en el hilo principal
     bloquea la aplicacion hasta que lo convierte"""
@@ -58,6 +60,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.subir.clicked.connect(self.subir_en_lista)
         self.bajar.clicked.connect(self.bajar_en_lista)
         self.eliminar.clicked.connect(self.eliminar_cancion)
+        self.actionCrear_Playlist.connect
     
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
@@ -134,6 +137,15 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         
         self.biblioteca.pop(fila)
         self.listWidget.takeItem(fila)
+
+        if len(self.biblioteca)==0:
+            mixer.music.stop()
+            self.actual-=1
+            self.item_actual =-1
+            self.pausado = True
+            self.tiempo_cancion.setValue(0)
+            self.minuto_actual.setText("00:00")
+            self.minutos_restantes.setText("00:00")
         
         if fila < self.actual:
             self.actual-=1
@@ -143,10 +155,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.tiempo_cancion.setValue(0)
             self.minuto_actual.setText("00:00")
             self.minutos_restantes.setText("00:00")
-            if self.biblioteca:
-                self.reproducir(min(fila, len(self.biblioteca)) - 1)
-            else:
-                self.actual = -1   
+            
+            self.reproducir(min(fila, len(self.biblioteca)) - 1)
+            
+        self.item_actual = self.actual     
                 
     def siguiente(self):
         if self.biblioteca:
@@ -199,23 +211,46 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.tiempo_cancion.setValue(tiempo_actual)
     
     def agregar(self):
+        if not hasattr(self,"cola_conversion"):
+            self.cola_conversion = []
         if self.hilo and self.hilo.isRunning():
             print("Espera, aún se está convirtiendo la anterior")
             return
         
-        archivo = QFileDialog(self)
-        
-        file, _ = archivo.getOpenFileName(self, "Selecciona una cancion", "","Audio (*.mp3 *.wav *.ogg *.m4a *.flac *.aac)")
-        if not file:
+        carpeta = QFileDialog.getExistingDirectory(
+        self, "Selecciona una carpeta de música", "")
+        if not carpeta:
             return
-        if file.endswith(".mp3"):
-            self.agregar_a_lista(os.path.basename(file),file)
-        else:
-            self.hilo = ConvertirFormatoThread(file,self)
-            self.hilo.listo.connect(self.agregar_a_lista)
-            self.hilo.error.connect(print)
-            self.hilo.start()
 
+        archivos = sorted(os.listdir(carpeta))
+        for nombre in archivos:
+            ruta = os.path.join(carpeta,nombre)
+            if not os.path.isfile(ruta):
+                continue
+            ext = os.path.splitext(nombre)[1].lower()
+
+            if ext not in EXTENSIONES_AUDIO:
+                continue
+            
+            if ext == ".mp3":
+                self.agregar_a_lista(nombre,ruta)
+            else:
+                self.cola_conversion.append(ruta)
+        self._porcesar_conversion_rolas()
+
+    def _porcesar_conversion_rolas(self):
+        if not self.cola_conversion:
+            return
+
+        
+        
+        siguiente_ruta = self.cola_conversion.pop(0)
+        self.hilo = ConvertirFormatoThread(siguiente_ruta,self)
+        self.hilo.listo.connect(self.agregar_a_lista)
+        self.hilo.error.connect(print)
+        self.hilo.finished.connect(self._porcesar_conversion_rolas)
+        self.hilo.start()
+        
 
     
     
