@@ -1,23 +1,20 @@
-from PySide6.QtWidgets import QMainWindow, QFileDialog, QListWidgetItem
-from PySide6.QtCore import QThread, Signal, QTimer
-from PySide6 import QtWidgets
+from PyQt6.QtWidgets import QMainWindow, QFileDialog, QListWidgetItem, QInputDialog, QMenu
+from PyQt6.QtCore import QThread, pyqtSignal, QTimer, Qt
+from PyQt6 import QtWidgets
 from ventana_ui import Ui_MainWindow
 from pydub import AudioSegment
-from pydub.playback import play
 from pygame import mixer
-import sys,os
+import sys, os
 #Biblioteca del lado derecho y del lado izquierdo playlist
 
 
 EXTENSIONES_AUDIO = (".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac")
+
 class ConvertirFormatoThread(QThread):
-    """Utilizo un hilo para la conversion de los audios, ya que si lo dejamos en el hilo principal
-    bloquea la aplicacion hasta que lo convierte"""
-    listo = Signal(str, str)
-    error = Signal(str)
-    
-    
-    def __init__(self, file, parent = ...):
+    listo = pyqtSignal(str, str)
+    error = pyqtSignal(str)
+
+    def __init__(self, file, parent=None):
         super().__init__(parent)
         self.file = file
 
@@ -38,17 +35,30 @@ class ConvertirFormatoThread(QThread):
 
 class MainWindow(QMainWindow, Ui_MainWindow):
     def __init__(self, *args, **kwargs):
-        QMainWindow.__init__(self, *args, **kwargs)
-        self.setupUi(self)
-        self.offset = 0          # segundo desde el que empezó la reproducción actual
+        super().__init__(*args, **kwargs)
+        self.setupUi(self)  
+
+        self.offset = 0
         self.timer = QTimer(self)
         self.timer.setInterval(500)
         self.timer.timeout.connect(self.actualizar_slider)
         self.timer.start()
         self.pausado = True
         self.biblioteca = []
+        self.playlists = {"Todas las canciones": []}
+        self.playlist_actual = "Todas las canciones"
+        self.lista_playlist.addItem("Todas las canciones")
+        self.lista_playlist.setCurrentRow(0)
+        self.btn_nueva_playlist.clicked.connect(self.crear_playlist)
+        self.lista_playlist.currentTextChanged.connect(self.cambiar_playlist)
+        self.listWidget.itemDoubleClicked.connect(self.reproducir_seleccionada)
+        self.listWidget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.listWidget.customContextMenuRequested.connect(self.menu_cancion)
         self.actual = -1
+        self.item_actual = -1
+        self.duracion_actual = 0
         self.hilo = None
+
         mixer.init()
         self.subir_volumen()
         self.horizontalSlider.valueChanged.connect(self.subir_volumen)
@@ -56,11 +66,11 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionAgregar.triggered.connect(self.agregar)
         self.next.clicked.connect(self.siguiente)
         self.pushButton.clicked.connect(self.anterior)
-        self.tiempo_cancion.sliderReleased.connect(self.seleccionar_minuto)
+        self.onda_cancion.posicion_cambiada.connect(self.ir_a_segundo)
         self.subir.clicked.connect(self.subir_en_lista)
         self.bajar.clicked.connect(self.bajar_en_lista)
         self.eliminar.clicked.connect(self.eliminar_cancion)
-        self.actionCrear_Playlist.connect
+        self.actionCrear_Playlist.triggered.connect(self.crear_playlist)
     
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
@@ -70,15 +80,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         try:
             mixer.music.load(self.biblioteca[idx])
             mixer.music.play()
-        except:
-            print(f"Error al cargar")
+        except Exception as e:
+            print(f"Error al cargar: {e}")
             return
-        
-        duracion = len(AudioSegment.from_file(self.biblioteca[idx])) //1000 
-        self.tiempo_cancion.setRange(0,duracion)
-        self.tiempo_cancion.setValue(0)
+
+        audio = AudioSegment.from_file(self.biblioteca[idx])
+        self.duracion_actual = len(audio) // 1000
+        self.onda_cancion.cargar_audio(audio)
         self.offset = 0
         self.actual = idx
+        self.item_actual = idx
         self.pausado = False
         self.listWidget.setCurrentRow(idx)
         
@@ -174,8 +185,12 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             self.reproducir(0)
         
     def agregar_a_lista(self,nombre,ruta):
-        self.listWidget.addItem(nombre)
-        self.biblioteca.append(ruta)
+        if ruta not in self.playlists["Todas las canciones"]:
+            self.playlists["Todas las canciones"].append(ruta)
+
+        if self.playlist_actual == "Todas las canciones":
+            self.listWidget.addItem(nombre)
+            self.biblioteca = self.playlists["Todas las canciones"]
     
     
     def seleccionar_minuto(self):
@@ -187,28 +202,19 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             mixer.music.pause()
     
     def actualizar_slider(self):
-        if self.actual == -1 or self.tiempo_cancion.isSliderDown():
+        if self.actual == -1 or self.pausado:
             return
-        
-        if self.pausado:
-            return
-        
+
         pos = mixer.music.get_pos()
         if not mixer.music.get_busy():
             self.siguiente()
             return
-        
-        tiempo_actual = self.offset + pos //1000
-        tiempo_restante = max(0,self.tiempo_cancion.maximum() - tiempo_actual) 
-        minuto = tiempo_actual//60
-        segundo = tiempo_actual%60
-        minuto_restante = tiempo_restante//60
-        segundo_restante = tiempo_restante%60
-        valor_actual = f"{minuto:02d}:{segundo:02d}"
-        valor_restante = f"{minuto_restante:02d}:{segundo_restante:02d}"
-        self.minuto_actual.setText(valor_actual)
-        self.minutos_restantes.setText(valor_restante)
-        self.tiempo_cancion.setValue(tiempo_actual)
+
+        tiempo_actual = self.offset + pos // 1000
+        tiempo_restante = max(0, self.duracion_actual - tiempo_actual)
+        self.minuto_actual.setText(f"{tiempo_actual // 60:02d}:{tiempo_actual % 60:02d}")
+        self.minutos_restantes.setText(f"{tiempo_restante // 60:02d}:{tiempo_restante % 60:02d}")
+        self.onda_cancion.set_progreso(tiempo_actual)
     
     def agregar(self):
         if not hasattr(self,"cola_conversion"):
@@ -251,7 +257,67 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.hilo.finished.connect(self._porcesar_conversion_rolas)
         self.hilo.start()
         
+    def ir_a_segundo(self, segundo: int):
+        if self.actual == -1:
+            return
+        mixer.music.play(start=segundo)
+        self.offset = segundo
+        self.minuto_actual.setText(f"{segundo // 60:02d}:{segundo % 60:02d}")
+        if self.pausado:
+            mixer.music.pause()
 
+    def crear_playlist(self):
+        nombre, ok = QInputDialog.getText(self, "Nueva Playlist", "Nombre de la playlist:")
+        nombre = nombre.strip()
+        if ok and nombre and nombre not in self.playlists:
+            self.playlists[nombre] = []
+            self.lista_playlist.addItem(nombre)
+
+    def cambiar_playlist(self, nombre_playlist: str):
+        if not nombre_playlist or nombre_playlist not in self.playlists:
+            return
+        self.playlist_actual = nombre_playlist
+        self.biblioteca = self.playlists[nombre_playlist]
+
+        self.listWidget.clear()
+        for ruta in self.biblioteca:
+            self.listWidget.addItem(os.path.basename(ruta))
+
+        if not self.biblioteca:
+            self.actual = -1
+
+    def reproducir_seleccionada(self):
+        fila = self.listWidget.currentRow()
+        if fila != -1:
+            self.reproducir(fila)
+
+    def menu_cancion(self, pos):
+        item = self.listWidget.itemAt(pos)
+        if not item:
+            return
+
+        fila = self.listWidget.row(item)
+        ruta_cancion = self.biblioteca[fila]
+
+        menu = QMenu(self)
+        submenu = menu.addMenu("Agregar a playlist")
+
+        otras = [p for p in self.playlists if p != "Todas las canciones" and p != self.playlist_actual]
+        if not otras:
+            accion_vacia = submenu.addAction("(Crea una playlist primero)")
+            accion_vacia.setEnabled(False)
+        else:
+            for nombre_pl in otras:
+                accion = submenu.addAction(nombre_pl)
+                accion.triggered.connect(
+                    lambda checked=False, pl=nombre_pl, r=ruta_cancion: self.agregar_a_playlist(pl, r)
+                )
+
+        menu.exec(self.listWidget.mapToGlobal(pos))
+
+    def agregar_a_playlist(self, nombre_playlist: str, ruta: str):
+        if ruta not in self.playlists[nombre_playlist]:
+            self.playlists[nombre_playlist].append(ruta)
     
     
 if __name__ == "__main__":
