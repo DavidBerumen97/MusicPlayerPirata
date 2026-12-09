@@ -174,11 +174,8 @@ class Ui_MainWindow(object):
         MainWindow.setStatusBar(self.statusbar)
         self.actionAgregar = QtGui.QAction(parent=MainWindow)
         self.actionAgregar.setObjectName("actionAgregar")
-        self.actionCrear_Playlist = QtGui.QAction(parent=MainWindow)
-        self.actionCrear_Playlist.setObjectName("actionCrear_Playlist")
         self.menuArchivo.addSeparator()
         self.menuArchivo.addAction(self.actionAgregar)
-        self.menuArchivo.addAction(self.actionCrear_Playlist)
         self.menubar.addAction(self.menuArchivo.menuAction())
 
         self.retranslateUi(MainWindow)
@@ -201,5 +198,4 @@ class Ui_MainWindow(object):
         self.next.setText(_translate("MainWindow", "Siguiente"))
         self.menuArchivo.setTitle(_translate("MainWindow", "Archivo"))
         self.actionAgregar.setText(_translate("MainWindow", "Agregar"))
-        self.actionCrear_Playlist.setText(_translate("MainWindow", "Crear Playlist"))
 from waveform import WaveformSlider

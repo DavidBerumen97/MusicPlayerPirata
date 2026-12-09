@@ -195,14 +195,14 @@ QSlider::handle:horizontal {
          <number>100</number>
         </property>
         <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+         <enum>Qt::Orientation::Horizontal</enum>
         </property>
        </widget>
       </item>
       <item>
        <spacer name="horizontalSpacer_2">
         <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+         <enum>Qt::Orientation::Horizontal</enum>
         </property>
         <property name="sizeHint" stdset="0">
          <size>
@@ -236,7 +236,7 @@ QSlider::handle:horizontal {
       <item>
        <spacer name="horizontalSpacer">
         <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+         <enum>Qt::Orientation::Horizontal</enum>
         </property>
         <property name="sizeHint" stdset="0">
          <size>
@@ -265,7 +265,6 @@ QSlider::handle:horizontal {
     </property>
     <addaction name="separator"/>
     <addaction name="actionAgregar"/>
-    <addaction name="actionCrear_Playlist"/>
    </widget>
    <addaction name="menuArchivo"/>
   </widget>
@@ -273,11 +272,6 @@ QSlider::handle:horizontal {
   <action name="actionAgregar">
    <property name="text">
     <string>Agregar</string>
-   </property>
-  </action>
-  <action name="actionCrear_Playlist">
-   <property name="text">
-    <string>Crear Playlist</string>
    </property>
   </action>
  </widget>

@@ -37,7 +37,6 @@ class MainWindow(QMainWindow, Ui_MainWindow):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.setupUi(self)  
-
         self.offset = 0
         self.timer = QTimer(self)
         self.timer.setInterval(500)
@@ -70,7 +69,6 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.subir.clicked.connect(self.subir_en_lista)
         self.bajar.clicked.connect(self.bajar_en_lista)
         self.eliminar.clicked.connect(self.eliminar_cancion)
-        self.actionCrear_Playlist.triggered.connect(self.crear_playlist)
     
     def subir_volumen(self):
         vol = self.horizontalSlider.value()/100
